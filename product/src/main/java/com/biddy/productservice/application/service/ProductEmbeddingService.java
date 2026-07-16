@@ -29,8 +29,7 @@ public class ProductEmbeddingService {
             }
 
             List<Double> embedding = textEmbeddingClient.embed(embeddingText);
-            productEmbeddingRepository.upsert(product.getId(), embeddingText, embedding,
-                    textEmbeddingClient.model(), textEmbeddingClient.dimensions());
+            productEmbeddingRepository.upsert(product.getId(), embeddingText, embedding);
         } catch (Exception exception) {
             log.warn("상품 임베딩 갱신 실패. productId={}, message={}", product.getId(), exception.getMessage());
         }
