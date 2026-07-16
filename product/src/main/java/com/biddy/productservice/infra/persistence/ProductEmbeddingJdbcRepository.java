@@ -17,8 +17,8 @@ public class ProductEmbeddingJdbcRepository implements ProductEmbeddingRepositor
 
     @Override
     @Transactional
-    public void upsert(Long productId, String embeddingText, List<Double> embedding, String model, int dimensions) {
-        productJpaRepository.upsertEmbedding(productId, embeddingText, toVectorLiteral(embedding), model, dimensions);
+    public void upsert(Long productId, String embeddingText, List<Double> embedding) {
+        productJpaRepository.upsertEmbedding(productId, embeddingText, toVectorLiteral(embedding));
     }
 
     @Override

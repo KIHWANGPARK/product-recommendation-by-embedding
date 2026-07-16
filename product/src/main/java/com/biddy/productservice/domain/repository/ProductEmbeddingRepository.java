@@ -6,7 +6,7 @@ import java.util.List;
 
 public interface ProductEmbeddingRepository {
 
-    void upsert(Long productId, String embeddingText, List<Double> embedding, String model, int dimensions);
+    void upsert(Long productId, String embeddingText, List<Double> embedding);
 
     List<Product> search(List<Double> queryEmbedding, int limit);
 }

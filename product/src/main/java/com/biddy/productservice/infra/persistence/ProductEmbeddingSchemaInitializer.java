@@ -17,20 +17,12 @@ public class ProductEmbeddingSchemaInitializer {
     public void initialize() {
         try {
             jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector");
-            jdbcTemplate.execute("""
-                    CREATE TABLE IF NOT EXISTS product_embedding (
-                        product_id BIGINT PRIMARY KEY,
-                        embedding_text TEXT NOT NULL,
-                        embedding VECTOR(1536) NOT NULL,
-                        model VARCHAR(100) NOT NULL,
-                        dimensions INTEGER NOT NULL,
-                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    )
-                    """);
+            jdbcTemplate.execute("ALTER TABLE product ADD COLUMN IF NOT EXISTS embedding VECTOR(1536)");
+            jdbcTemplate.execute("ALTER TABLE product ADD COLUMN IF NOT EXISTS source_text TEXT");
+            jdbcTemplate.execute("ALTER TABLE product ADD COLUMN IF NOT EXISTS embedding_updated_at TIMESTAMP");
             jdbcTemplate.execute("""
                     CREATE INDEX IF NOT EXISTS idx_product_embedding_vector
-                    ON product_embedding
+                    ON product
                     USING hnsw (embedding vector_cosine_ops)
                     """);
         } catch (Exception exception) {

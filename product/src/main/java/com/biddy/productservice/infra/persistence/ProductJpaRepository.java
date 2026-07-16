@@ -23,29 +23,40 @@ public interface ProductJpaRepository extends JpaRepository<Product, Long> {
 
     @Modifying
     @Query(value = """
-            INSERT INTO product_embedding (product_id, embedding_text, embedding, model, dimensions, updated_at)
-            VALUES (:productId, :embeddingText, CAST(:embedding AS vector), :model, :dimensions, CURRENT_TIMESTAMP)
-            ON CONFLICT (product_id)
-            DO UPDATE SET embedding_text = EXCLUDED.embedding_text,
-                          embedding = EXCLUDED.embedding,
-                          model = EXCLUDED.model,
-                          dimensions = EXCLUDED.dimensions,
-                          updated_at = CURRENT_TIMESTAMP
+            UPDATE product
+            SET embedding = CAST(:embedding AS vector),
+                source_text = :embeddingText,
+                embedding_updated_at = CURRENT_TIMESTAMP
+            WHERE id = :productId
             """, nativeQuery = true)
     void upsertEmbedding(@Param("productId") Long productId,
                          @Param("embeddingText") String embeddingText,
-                         @Param("embedding") String embedding,
-                         @Param("model") String model,
-                         @Param("dimensions") int dimensions);
+                         @Param("embedding") String embedding);
 
     @Query(value = """
             SELECT p.*
             FROM "product" p
-            JOIN product_embedding pe ON pe.product_id = p.id
             WHERE p.status NOT IN ('SOLD_OUT', 'HIDDEN')
-            ORDER BY pe.embedding <=> CAST(:embedding AS vector)
+            AND p.embedding IS NOT NULL
+            ORDER BY p.embedding <=> CAST(:embedding AS vector)
             LIMIT :limit
             """, nativeQuery = true)
     List<Product> searchByEmbedding(@Param("embedding") String embedding,
                                     @Param("limit") int limit);
+
+    @Query(value = """
+            SELECT p.*
+            FROM product p
+            WHERE p.id NOT IN (:productIds)
+            AND p.embedding IS NOT NULL
+            ORDER BY p.embedding <=> (SELECT AVG(embedding) FROM product WHERE id IN (:productIds))
+            LIMIT 5
+""",nativeQuery = true)
+    List<Product> getRecommendItemByEmbedding(
+            @Param("productIds") List<Long> productIds
+    );
+
+
+
+
 }
