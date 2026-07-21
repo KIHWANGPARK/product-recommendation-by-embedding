@@ -81,6 +81,68 @@ POST /api/products/recommendations/cart-based
 
 ---
 
+# 이미지 기반 유사 상품 검색
+
+## 1. 목적
+
+사용자가 이미지를 업로드하면, 그 이미지와 임베딩 유사도가 높은 상품 **5개**를 찾아 보여준다.
+장바구니 기반 추천과 마찬가지로 별도 서비스로 분리하지 않고, **product 도메인 내부 기능**으로 추가한다.
+
+- 표본: 데모용으로 등록된 30~40개 상품 대상
+
+## 2. 기존(장바구니 기반 추천) 기능과의 관계
+
+이 기능은 완전히 새로 만드는 게 아니라, **기존 임베딩 검색 인프라에 "이미지를 텍스트로 바꾸는 단계"만 앞에 붙이는 구조**다.
+
+| 구성요소 | 장바구니 기반 추천 | 이미지 기반 검색 |
+|---|---|---|
+| 입력 | 장바구니 상품 ID 리스트 | 업로드된 이미지 파일 |
+| 텍스트 변환 | (불필요, 이미 상품이 텍스트/임베딩을 갖고 있음) | **신규**: GPT-4o Vision으로 이미지 → 설명 텍스트 생성 |
+| 임베딩 생성 | 상품 등록 시 이미 생성된 `product.embedding` 재사용 | 위에서 생성한 설명 텍스트를 `TextEmbeddingClient`로 임베딩 (기존 재사용) |
+| 유사도 검색 | `getRecommendItemByEmbedding` (여러 상품 평균 임베딩 기준, 신규 작성) | `searchByEmbedding` (임베딩 1개 기준, **기존 메서드 그대로 재사용**) |
+| 저장 구조 | `product.embedding` 컬럼 | 동일 (`product.embedding` 컬럼, 별도 테이블 없음) |
+
+즉 새로 구현해야 하는 범위는 **"이미지 → Base64 인코딩 → GPT-4o Vision 설명 생성"** 한 단계뿐이며, 그 이후(텍스트 임베딩 변환, 벡터 유사도 검색)는 기존 코드를 그대로 호출한다.
+
+## 3. 전체 흐름
+
+```
+[User] 이미지 업로드
+   ↓
+[product] 이미지를 Base64로 인코딩
+   ↓
+[product] GPT-4o Vision API 호출 → 이미지에 대한 텍스트 설명 생성 (신규)
+   ↓
+[product] 생성된 설명 텍스트를 TextEmbeddingClient로 임베딩 (기존 재사용)
+   ↓
+[product] searchByEmbedding(임베딩, limit=5) 호출 → 유사도 상위 5개 상품 조회 (기존 재사용)
+   ↓
+[User] 유사 상품 5개(이미지 포함) 응답
+```
+
+## 4. API 설계 (초안, 추후 Request/Response 확정 예정)
+
+| Method | URL | 설명 |
+|---|---|---|
+| POST | `/api/products/search/image` | 이미지 업로드 기반 유사 상품 검색 |
+
+- Request: `multipart/form-data`로 이미지 파일 전송 (`MultipartFile`)
+- Response: 유사 상품 5개 목록 (상품ID, 이름, 가격, 썸네일, 유사도 점수 등 — 필드는 장바구니 추천의 `ProductRecommendResponse`와 유사하게 구성 예정)
+
+## 5. 새로 필요한 구성요소
+
+- **이미지 업로드 처리**: `MultipartFile`을 받는 컨트롤러 메서드 (기존 `ProductController`의 이미지 업로드 API 패턴 참고 가능)
+- **Base64 인코딩 로직**: 업로드된 이미지를 GPT-4o Vision API에 보낼 수 있는 형태로 변환
+- **신규 클라이언트**: 이미지를 받아 텍스트 설명을 반환하는 Vision 캡셔닝 클라이언트 (`TextEmbeddingClient`가 "텍스트→벡터"였다면, 이번엔 "이미지→텍스트"를 담당)
+
+## 6. 고려 사항
+
+- **데모 표본 관리**: 전체 상품이 아니라 정해진 30~40개만 검색 대상으로 할지, 필터 조건이 필요한지 결정 필요
+- **Vision API 응답 시간**: 이미지 캡셔닝 자체가 텍스트 임베딩보다 느릴 수 있어, 사용자 대기 시간 고려
+- **이미지 형식/용량 제한**: 업로드 가능한 이미지 크기/포맷 제한 필요 여부
+
+---
+
 # Getting Started
 
 ### Reference Documentation
