@@ -3,6 +3,8 @@ server:
 api:
   init: /api
 spring:
+  config:
+    import: optional:file:../.env[.properties]
   application:
     name: product-service
   datasource:
@@ -32,6 +34,8 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 50MB
+
+
 
 eureka:
   client:
@@ -66,3 +70,9 @@ embedding:
     base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
     model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
     dimensions: ${OPENAI_EMBEDDING_DIMENSIONS:1536}
+
+logging:
+  level:
+    org.apache.kafka: ERROR
+    org.springframework.kafka: ERROR
+    org.springframework.security: DEBUG
